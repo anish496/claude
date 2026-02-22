@@ -1,0 +1,28 @@
+# Environment / secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.pytest_cache/
+
+# LinkedIn CSVs (may contain spend data)
+*.csv
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
