@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import logging
+import re
 from typing import Optional
 
 import requests
@@ -110,6 +111,24 @@ class AttioClient:
                     return float(nv)
         return 0.0
 
+    @staticmethod
+    def _is_pipeline_stage(stage: str) -> bool:
+        """
+        Return True if this stage counts toward the total pipeline.
+
+        Pipeline rule: the stage name must start with a non-zero integer
+        prefix in the format  "N. …"  (e.g. "1. Discovery (AE Qualified)",
+        "2. Proposal", "3. Negotiation").
+
+        Excluded automatically:
+          • "0. SDR Qualified"  — starts with 0
+          • "Lost"              — no numeric prefix
+          • "AE DQ"             — no numeric prefix
+          • Any other non-numbered stage
+        """
+        m = re.match(r"^(\d+)\.", stage.strip())
+        return bool(m) and int(m.group(1)) >= 1
+
     def _get_deal_name(self, record: dict) -> str:
         values = record.get("values", {})
         for slug in ["name", "deal_name", "title"]:
@@ -126,7 +145,6 @@ class AttioClient:
         self,
         s0_stage: str,
         s1_stage: str,
-        exclude_stages: Optional[list[str]] = None,
     ) -> dict:
         """
         Fetch all deals and return a summary dict with keys:
@@ -137,15 +155,18 @@ class AttioClient:
             deals       list of dicts with {name, value, stage}
 
         Args:
-            s0_stage:       Stage title substring that identifies S0 deals.
-            s1_stage:       Stage title substring that identifies S1 deals.
-            exclude_stages: Optional list of stage substrings to exclude from
-                            the total pipeline (e.g. ["Closed Won", "Closed Lost"]).
+            s0_stage:  Stage title substring that identifies S0 deals
+                       (e.g. "0. SDR Qualified").
+            s1_stage:  Stage title substring that identifies S1 deals
+                       (e.g. "1. Discovery (AE Qualified)").
+
+        Pipeline definition:
+            All deals whose stage name starts with a non-zero numeric prefix
+            ("1. …", "2. …", etc.).  Stages like "0. SDR Qualified", "Lost",
+            and "AE DQ" are excluded automatically.
         """
         all_deals = self._fetch_all_deals()
         logger.info("Total deals fetched from Attio: %d", len(all_deals))
-
-        exclude_stages_lower = [s.lower() for s in (exclude_stages or [])]
 
         s0_deals: list[dict] = []
         s1_deals: list[dict] = []
@@ -163,8 +184,8 @@ class AttioClient:
             if s1_stage.lower() in stage_lower:
                 s1_deals.append(deal_summary)
 
-            # Include in total pipeline unless stage is excluded
-            if not any(excl in stage_lower for excl in exclude_stages_lower):
+            # Pipeline = stages with numeric prefix >= 1
+            if self._is_pipeline_stage(stage):
                 pipeline_deals.append(deal_summary)
 
         def _summarize(deals: list[dict]) -> dict:

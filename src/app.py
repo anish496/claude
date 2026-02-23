@@ -47,13 +47,8 @@ app = App(token=os.environ["SLACK_BOT_TOKEN"])
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 REPORT_CHANNEL = os.environ["SLACK_REPORT_CHANNEL"]
-S0_STAGE = os.getenv("ATTIO_S0_STAGE", "S0")
-S1_STAGE = os.getenv("ATTIO_S1_STAGE", "S1")
-EXCLUDE_STAGES = [
-    s.strip()
-    for s in os.getenv("ATTIO_EXCLUDE_STAGES", "Closed Won,Closed Lost").split(",")
-    if s.strip()
-]
+S0_STAGE = os.getenv("ATTIO_S0_STAGE", "0. SDR Qualified")
+S1_STAGE = os.getenv("ATTIO_S1_STAGE", "1. Discovery (AE Qualified)")
 S0_LABEL = os.getenv("ATTIO_S0_LABEL", S0_STAGE)
 S1_LABEL = os.getenv("ATTIO_S1_LABEL", S1_STAGE)
 LINKEDIN_CSV_PATH = os.getenv("LINKEDIN_CSV_PATH", "")
@@ -77,7 +72,6 @@ def generate_report(linkedin_source=None) -> list[dict]:
         attio_data = client.get_pipeline_summary(
             s0_stage=S0_STAGE,
             s1_stage=S1_STAGE,
-            exclude_stages=EXCLUDE_STAGES,
         )
     except Exception as exc:
         logger.error("Failed to fetch Attio data: %s", exc)
